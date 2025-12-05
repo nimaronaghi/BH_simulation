@@ -5,6 +5,8 @@ Schwarzschild black hole. Core computations are vectorized and run on NumPy by
 default; if [CuPy](https://cupy.dev/) is importable, the same code paths execute
 on CUDA GPUs with no configuration changes.
 
+Note: this code is ported from https://github.com/kavan010/black_hole.
+
 ## Components
 - **`black_hole.py`** – Defines the physical constants and the `BlackHole` type
   with a computed Schwarzschild radius `rs = 2GM/c²`.【F:black_hole.py†L1-L11】
