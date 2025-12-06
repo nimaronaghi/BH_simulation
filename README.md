@@ -1,124 +1,63 @@
-# Barnes-Hut N-Body Simulation (Python)
+# Python Black Hole Simulation
 
-A clean, documented Python port of a Barnes-Hut octree N-body simulator. The
-project highlights algorithmic complexity, numerical stability, and reproducible
-benchmarking for gravitational N-body studies.
+Numerical toy model of gravitational lensing around a non-rotating
+Schwarzschild black hole. Core computations are vectorized and run on NumPy by
+default; if [CuPy](https://cupy.dev/) is importable, the same code paths execute
+on CUDA GPUs with no configuration changes.
 
-## Algorithm Overview
-- **Barnes-Hut Octree (O(N log N))**: Particles are recursively grouped into an
-  octree. A node is approximated when its size-to-distance ratio `s/d < theta`.
-  Smaller `theta` increases accuracy toward the direct O(N²) solution; larger
-  `theta` reduces work and improves throughput.
-- **Force models**: Newtonian gravity with configurable Plummer softening to
-  avoid singularities. Optional inelastic merging conserves mass and momentum
-  when bodies cross a `merge_radius`.
-- **Integrator**: Leapfrog (kick-drift-kick) for long-term symplectic stability
-  on gravitational problems.
+Note: this code is ported from https://github.com/kavan010/black_hole.
 
-## Project Structure
-```
-├── pyproject.toml
-├── src/bh_sim/
-│   ├── __init__.py
-│   ├── config.py           # Simulation + physics parameters
-│   ├── forces.py           # Direct O(N²) and Barnes-Hut accelerations
-│   ├── initial_conditions.py  # Plummer sphere sampler
-│   ├── integrators.py      # Leapfrog integrator
-│   ├── metrics.py          # Energy, momentum, drift metrics
-│   ├── octree.py           # Octree construction and traversal
-│   └── simulation.py       # High-level driver and validation helpers
-├── scripts/
-│   ├── benchmark.py        # Reproducible performance sweep
-│   ├── run_sim.py          # Run a production simulation
-│   ├── validate_accuracy.py# Direct vs Barnes-Hut comparison
-│   └── profile_run.py      # cProfile helper
-└── tests/
-    ├── test_forces.py
-    ├── test_integrators.py
-    └── test_octree.py
-```
+## Components
+- **`black_hole.py`** – Defines the physical constants and the `BlackHole` type
+  with a computed Schwarzschild radius `rs = 2GM/c²`.【F:black_hole.py†L1-L11】
+- **`geodesic.py`** – Provides geodesic utilities:
+  - Imports `cupy` as `xp` when available, otherwise `numpy`, exposing a
+    transparent CPU/GPU backend via the `xp` namespace.【F:geodesic.py†L5-L12】
+  - `deflection_angle(bh, x, y)` computes the first-order bending angle
+    `4GM/(c²b)` for impact parameter `b` with a small epsilon to avoid
+    division-by-zero at the origin.【F:geodesic.py†L12-L15】
+  - `trace_rays(bh, grid_size, fov)` builds an evenly spaced square grid of ray
+    starting positions across a field-of-view measured in Schwarzschild radii
+    and maps each screen coordinate `(x, y)` to a deflected source coordinate
+    `(x_src, y_src)`.【F:geodesic.py†L17-L35】
+- **`ray_tracing.py`** – Renders an intensity image by sampling a synthetic star
+  field and indexing it with the deflected source coordinates produced by
+  `trace_rays`.
+  - `_generate_star_field(grid_size)` seeds a reproducible random star map with
+    `grid_size * 10` delta-function sources.【F:ray_tracing.py†L8-L16】
+  - `render(bh, grid_size, fov)` converts the continuous source plane
+    coordinates into pixel indices, clamps them into image bounds, and returns a
+    2D array on the selected backend.【F:ray_tracing.py†L19-L28】
+- **`demo.py`** – Example script that instantiates a ~25 solar-mass black hole,
+  renders a `512×512` image across an `8 rs` field-of-view, and writes
+  `demo.png` using Matplotlib without axes or padding.【F:demo.py†L1-L11】
 
-## Installation
-Requires **Python 3.10+**.
+## Requirements
+- Python 3.10+
+- `numpy`
+- `matplotlib`
+- `cupy` (optional; enables GPU acceleration if a CUDA device is present)
+
+Install CPU-only dependencies:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e .[dev]
+pip install numpy matplotlib
 ```
 
-## Usage
-### Run a simulation
+Enable GPU acceleration by installing CuPy for your CUDA toolkit version, e.g.:
+
 ```bash
-python scripts/run_sim.py --n-bodies 2000 --steps 20 --theta 0.6 --dt 0.01 \
-  --softening 0.01 --output results/run_summary.json
+pip install cupy-cuda11x
 ```
-Key parameters:
-- `--theta`: Opening angle; smaller = higher fidelity, larger = higher speed.
-- `--softening`: Plummer softening length to tame close encounters.
-- `--merge-radius`: Optional distance at which bodies merge (mass + momentum are
-  conserved).
-- `--seed`: Deterministic Plummer initial conditions for reproducibility.
 
-### Benchmarks
-Reproduce timing breakdowns across particle counts and theta values:
+## Running the demo
+Generate a lensed star-field render and save it as `demo.png`:
+
 ```bash
-python scripts/benchmark.py --n-values 1000 5000 10000 --theta-values 0.3 0.5 0.7
+python demo.py
 ```
-Outputs `results/benchmarks.json` and `results/benchmarks.csv` with tree-build,
-force, integration, and wall-clock timings for each configuration. Warmup passes
-reduce noise for short runs.
 
-### Accuracy vs Direct O(N²)
-```bash
-python scripts/validate_accuracy.py --n-bodies 500 --theta-values 0.3 0.5 0.7 1.0
-```
-Produces `results/accuracy.{json,csv}` comparing relative L2 force error and
-energy drift after several steps against the exact direct summation baseline.
+The script will automatically select the GPU path when CuPy is importable;
+otherwise it falls back to NumPy on the CPU. The output array lives on whatever
+backend was used during rendering.
 
-### Profiling
-```bash
-python scripts/profile_run.py --n-bodies 2000 --steps 5 --theta 0.5
-```
-Stores `results/profile.prof` and a human-readable cumulative time breakdown at
-`results/profile.txt` (sorted by cumulative time) for quick hotspot inspection.
-
-## Physics & Numerics
-- **Softening**: A Plummer softening length `epsilon` is added to squared
-  distances, preventing singular accelerations and improving timestep stability.
-- **Merging**: When enabled, bodies closer than `merge_radius` are collapsed into
-  a single particle conserving mass and momentum—useful for black-hole merger
-  toy scenarios.
-- **Leapfrog**: Chosen for symplectic properties and energy stability; forces
-  are evaluated before and after the drift to maintain second-order accuracy.
-
-## Performance Notes
-- Barnes-Hut reduces complexity from **O(N²)** to **O(N log N)** by collapsing
-  far-field interactions into aggregated tree nodes. Tuning `theta` trades force
-  accuracy for speed in a controlled manner.
-- The pipeline measures **tree build**, **force evaluation**, and **integration**
-  separately so profiling and optimization opportunities are explicit.
-- Force computation is isolated in `forces.compute_forces_bh`, making it easy to
-  experiment with **Numba** or **multiprocessing** parallelism later without
-  restructuring the codebase. Comments in `benchmark.py` and `simulation.py`
-  highlight this seam for future acceleration.
-
-## Accuracy Checks
-- `scripts/validate_accuracy.py` runs the same initial conditions through direct
-  summation and Barnes-Hut at multiple `theta` values, reporting relative L2
-  force error and energy drift. This guards against regressions while
-  documenting the speed/accuracy trade-off.
-
-## Reproducibility
-- Deterministic Plummer initial conditions seeded via `SimulationConfig.seed`.
-- CSV/JSON artifacts written to `results/` by every CLI to preserve raw data.
-- Tests (`pytest`) cover octree mass properties, integrator sanity, and Barnes-
-  Hut vs direct force agreement for small systems.
-
-## Roadmap
-- **Parallel force evaluation** via Numba `prange` or multiprocessing chunks.
-- **GPU acceleration** with CuPy or JAX for force kernels.
-- **Distributed trees/MPI** for very large N.
-- **Adaptive timestep control** based on acceleration norms.
-
-This repository emphasizes clear computation, metrics, and reproducibility even
-in a concise Python codebase.
