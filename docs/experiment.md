@@ -1,12 +1,32 @@
 # How much disk light appears inside the critical curve?
 
-The same region that looks dark against a uniform sky can show the near side of a tilted disk. At **80°** from the disk normal, **4.22%** of the disk light in this model lands inside the vacuum critical curve. That is the largest fraction among the sampled views. At 85° it drops to 3.11%, while images formed after at least one earlier crossing of the disk plane contribute 18.65% of the total.
+[Project overview](../README.md) · [Numerical guide](numerics.md) · [Survey data](../data/inclinations.csv)
+
+At **80°** from the disk normal, **4.22%** of the observed disk light falls inside the dashed circle below. This circle marks the boundary between capture and escape for light traveling in vacuum. The bright strip across its lower half comes from gas on the near side of the disk.
+
+![Disk at 80° beside a magnified view of the center. A band of foreground light crosses the lower half of the dashed critical curve.](../figures/view-80.png)
+
+Consider a single pixel on the vertical axis, $1.70M$ below the center. Traced backward, its ray hits the disk at a radius of about $9.8M$, well outside the horizon at $2M$. Masking every pixel inside the circle would erase this light. The [foreground ray test](../tests/test_images.py) checks this [example from Luminet](literature.md#which-light-reaches-the-camera). Here $M=GM_{\rm phys}/c^2$ is one gravitational radius.
+
+## How much light and what fraction?
+
+The disk looks dimmer as the view moves from 75° toward edge-on. Between 75° and 80°, the light inside the circle decreases more slowly than the total, so its share grows. By 85° both the amount and the share have fallen.
+
+| Inclination | Total flux | Flux inside the circle | Share inside |
+| ---: | ---: | ---: | ---: |
+| 75° | 13.5060 | 0.5406 | 4.00% |
+| 80° | 11.0910 | 0.4686 | 4.22% |
+| 85° | 8.3154 | 0.2587 | 3.11% |
+
+These are the last three views on the 2048 × 2048 grid. The fluxes use the same relative units. Multiply `flux` by `inside_fraction` in the [CSV](../data/inclinations.csv) to recover the third column. The 5° spacing leaves the exact peak angles uncertain.
 
 ## Reproduce the measurement
 
-From the repository root, run `python -m scripts.survey` to regenerate [all 54 measurements](../data/inclinations.csv). The [script](../scripts/survey.py) reuses the same ray trajectories for 18 inclinations in 5° steps. Processing 64 rows at a time bounds memory use. Each screen covers $[-27M,27M]$ along both axes. This includes every ray that can reach the disk, since a ray tangent at the outer rim has $b/M=24/\sqrt{1-2/24}\simeq25.07$.
+The [quick example](../README.md#run-the-example) measures one view. After setup, run `python -m scripts.survey` from the repository root to replace `data/inclinations.csv` with all 54 measurements. The [script](../scripts/survey.py) uses 512, 1024 and 2048 pixels per side. On each grid it reuses the same ray trajectories for 18 inclinations from 0° to 85° in 5° steps. Processing 64 rows at a time bounds memory use.
 
-The [disk](../disk.py) is an opaque equatorial annulus from $6M$ to $24M$. The gas orbits with a steady, axisymmetric intensity profile $(6M/r)^3(1-\sqrt{6M/r})$. The calculation uses the first visible hit, includes the bolometric factor $g^4$ and excludes background light. Each pixel contributes its **linear** intensity at the midpoint times its area $(54M/N)^2$. The grid has $N$ pixels per side.
+Each screen covers $[-27M,27M]$ along both axes. This includes every ray that can reach the disk, since a ray tangent at the outer rim has $b/M=24/\sqrt{1-2/24}\simeq25.07$. The distance from the image center is $b$, and $B=b/M$ is its value in gravitational radii. The critical curve has $B_c=3\sqrt{3}$.
+
+The [disk](../disk.py) is an opaque equatorial annulus from $6M$ to $24M$. The gas orbits with a steady, axisymmetric intensity profile $(6M/r)^3(1-\sqrt{6M/r})$. The calculation uses the first visible hit, includes the [frequency shift factor](literature.md#why-one-side-is-brighter) $g^4$ and excludes background light. Each pixel contributes its **linear** intensity at the midpoint times its area $(54M/N)^2$. The grid has $N$ pixels per side.
 
 | CSV field | Meaning |
 | --- | --- |
@@ -59,7 +79,7 @@ $$
 =\frac{2\sqrt{2}}{5c_b\sqrt{\sin(2i_c)}}\simeq2.38320.
 $$
 
-The [test](../tests/test_survey.py) evaluates $c_b$ by differentiating the inward sweep integral and compares the coefficient to the polar result at an offset of 0.001°. This is a property of the **assumed emissivity**. For example, in the [Page–Thorne zero-torque model](https://scixplorer.org/abs/1974ApJ...191..499P/abstract) the flux integral contains the radial derivative of the specific angular momentum. For circular Schwarzschild orbits $L/M=R/\sqrt{R-3}$, with $R=r/M$. Its derivative vanishes linearly at $R=6$, so integrating from that edge gives a quadratic turn-on. Under the same isotropic emission assumption the power would then be $7/2$.
+The [test](../tests/test_survey.py) evaluates $c_b$ by differentiating the inward sweep integral and compares the coefficient to the polar result at an offset of 0.001°. This is a property of the **assumed emissivity**. For example, in the [Page–Thorne zero-torque model](https://articles.adsabs.harvard.edu/pdf/1974ApJ...191..499P) the flux integral contains the radial derivative of the specific angular momentum. For circular Schwarzschild orbits $L/M=R/\sqrt{R-3}$, with $R=r/M$. Its derivative vanishes linearly at $R=6$, so integrating from that edge gives a quadratic turn-on. Under the same isotropic emission assumption the power would then be $7/2$.
 
 ## Sensitivity to pixel size
 
@@ -89,7 +109,7 @@ These are foreground fluxes in the same relative units as the CSV. The polar int
 
 The [second polar calculation](../tests/polar.py) also checks the denominator. It solves the second-order orbit equation for each escaping impact parameter, locates radial crossings of both disk rims, and uses those events to partition the screen circle into arcs. Within each arc it checks successive equatorial crossings until it finds emitting material or the ray escapes. It integrates the result in $\log(B-B_c)$ and adds the independently computed foreground flux. It uses neither the renderer’s interpolation table nor its first-and-last shortcut.
 
-Run `python -m tests.polar` for these comparisons. The percentage columns use total flux as the denominator.
+Run `python -m tests.polar` for these comparisons. It prints inclination, total flux and three fractions in the order shown below. The table converts the fractions to percentages of total flux. The image rows use 2048 pixels per side.
 
 | View and integration | Total flux | Inside curve | Higher orders | Past rim |
 | --- | ---: | ---: | ---: | ---: |

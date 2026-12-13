@@ -1,5 +1,64 @@
 # Numerical guide
 
+[Project overview](../README.md) · [Inclination experiment](experiment.md) · [Physics and references](literature.md)
+
+## Reading a render
+
+After [installation](../README.md#run-the-example), `bh-render --help` lists the options in [`demo.py`](../demo.py). The default scene is a 768 × 768 disk at 72°. Use `--size` to set the number of pixels per side and `--inclination` for the angle in degrees from the disk normal, from 0° up to but excluding 90°.
+
+The disk PNG shows the square root of the intensity in false color. Use `--data disk.npz` to save the values before that transformation. Distances below use one gravitational radius $M=GM_{\rm phys}/c^2$. Each field has one entry per pixel except the scalar `inclination_deg`.
+
+| Field | Meaning |
+| --- | --- |
+| `x`, `y` | Position on the camera screen in units of $M$ |
+| `radius` | Radius of the first visible disk hit in units of $M$ |
+| `g` | Observed frequency divided by emitted frequency |
+| `intensity` | Linear intensity integrated over frequency, in relative units |
+| `order` | Number of earlier disk-plane crossings before the hit. A direct hit has order 0. |
+| `past_rim` | True for a visible higher-order ray whose first crossing was beyond the outer edge |
+
+A ray that misses has order −1, zero intensity, `past_rim=False` and `NaN` for both radius and frequency ratio. To measure how much of the higher-order light first missed beyond the rim, use the [80° example](../README.md#run-the-example) output.
+
+```python
+import numpy as np
+
+with np.load("disk.npz") as frame:
+    light = frame["intensity"]
+    higher = light[frame["order"] >= 1].sum()
+    past_rim = light[frame["past_rim"]].sum()
+    print(f"{higher / light.sum():.2%} of all light is higher order")
+    print(f"{past_rim / higher:.2%} of higher-order light first missed beyond the rim")
+```
+
+For the 512 × 512 example the two percentages are 8.64% and 94.42%. The [survey](experiment.md#why-higher-orders-rise-so-steeply) divides both fluxes by the total, so its `past_rim_fraction` uses a different denominator from the second line.
+
+With `--scene sky`, [the renderer](../ray_tracing.py) samples a seeded star field and leaves captured directions black. The sky archive contains only `intensity`, and the grayscale PNG uses a power of 0.4. Disk inclination has no effect on this scene.
+
+## Rebuilding the figures and movie
+
+Run these commands from the repository root in the same environment. The [survey](../scripts/survey.py) replaces the CSV, and the [figure script](../scripts/figures.py) replaces the two plots (PNG and PDF) and the 76° panorama. You can skip the survey to plot the existing data.
+
+```sh
+python -m scripts.survey
+python -m scripts.figures
+```
+
+The [movie script](../scripts/movie.py) needs the optional media dependencies. Preview a single 78° frame before encoding the full sweep.
+
+```sh
+python -m pip install ".[media]"
+python -m scripts.movie --preview preview.png
+```
+
+Run `python -m scripts.movie` to replace [the 14-second movie](../figures/inclination.mp4). To reproduce the [80° close-up](../figures/view-80.png) separately, use the same two cameras at a fixed angle.
+
+```python
+from PIL import Image
+from scripts.movie import draw, scene
+
+Image.fromarray(draw(scene(), 80)).save("view-80.png")
+```
+
 ## From a screen coordinate to an intensity
 
 Screen coordinates are in gravitational lengths. Positive $x$ points right and positive $y$ points up. Arrays are stored with the upper row first and sampled at pixel centers. The observer looks from $\mathbf{n}=(\sin i,0,\cos i)$ with screen axes $(0,1,0)$ and $(-\cos i,0,\sin i)$. The positive angular momentum of the gas points along the disk normal $+z$. With this choice the photon's axial angular momentum per unit energy in gravitational units is $\lambda=-x\sin i$.
@@ -14,7 +73,11 @@ Let $B=\sqrt{x^2+y^2}$. In the ray plane the vertical position divided by radius
 
 ## Two checks near capture
 
-At the critical impact parameter the incoming orbit is elementary,
+![Unwrapped bending angles from quadrature and direct orbit integration agree. The weak-field and logarithmic approximations work at opposite ends of the range.](../figures/scattering.png)
+
+The open circles come from an [independent orbit integration](../tests/reference.py) that detects the turning point and escape. Near the capture threshold the ray can make several turns, while the leading weak-field approximation $4/B$ stays finite. The right panel plots the fractional underestimate of each [approximation](literature.md#two-limits-that-catch-different-errors). The logarithmic curve stops at $B/B_c-1=0.3$, where $B_c=3\sqrt{3}$. [Download the plot as a PDF](../figures/scattering.pdf).
+
+At the critical impact parameter the incoming orbit has a closed form in terms of the inverse radius $u=M/r$.
 
 $$
 u(\psi) = \frac12\tanh^2\!\left(\frac{\psi}{2}+\operatorname{atanh}\frac{1}{\sqrt3}\right)-\frac16.
@@ -28,7 +91,9 @@ The flat-space comparison inside the bending integral uses the same turning poin
 
 The tests include the weak-field expansion, the logarithmic limit and quadrature refinement at $B/B_c-1=10^{-6}$. Binary64 rounding of $B$ and $B_c$ gets amplified by the logarithmic singularity. Changing quadrature order cannot recover an input offset lost to rounding. Do not extrapolate the sampled tolerances to arbitrarily close approaches or to pixels exactly on a disk edge. A boundary pixel can switch order when a tiny change moves the intersection across a rim.
 
-The [survey](experiment.md) uses one ray per pixel. The wide cover image spans $54M$ by $27M$, centered at $(0,2M)$. It averages four rays per pixel, refining the samples close to the critical curve, then applies a square-root stretch. The 1920 × 1080 movie shows 54 and 16 gravitational lengths across the two panels. Both use the same fixed intensity scale in relative units, with a square-root stretch and no normalization between frames. It sweeps through inclinations, so the playback time has no physical meaning. Some higher orders remain unresolved.
+The [survey](experiment.md) and command-line disk images use one ray per pixel. The [wide image](../figures/disk.png) spans $54M$ by $27M$, centered at $(0,2M)$. It averages four rays per pixel, refining the samples close to the critical curve, then applies a square-root stretch. The 1920 × 1080 movie shows 54 and 16 gravitational lengths across the two panels. Both use the same fixed intensity scale in relative units, with a square-root stretch and no normalization between frames. It sweeps through inclinations, so the playback time has no physical meaning. Some higher orders remain unresolved.
+
+The [review record](review.md) describes the questions that led to the boundary tests and the independent flux integrals. Run `python -m tests.foreground` and `python -m tests.polar` separately from the unit tests to reproduce the [reference tables](experiment.md#checking-the-foreground-without-an-image-grid).
 
 ## Reference environment
 
