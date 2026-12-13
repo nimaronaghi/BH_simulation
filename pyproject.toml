@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "schwarzschild-ray-demo"
+version = "1.0.0"
+description = "Schwarzschild lensing of an opaque disk and a synthetic sky"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+media = ["imageio-ffmpeg>=0.5", "Pillow>=10"]
+
+[project.scripts]
+bh-render = "demo:main"
+
+[tool.setuptools]
+py-modules = ["black_hole", "geodesic", "disk", "ray_tracing", "demo"]
+
+[tool.ruff]
+line-length = 96
