@@ -1,5 +1,7 @@
 # What does the dark center measure?
 
+[Project overview](../README.md) · [Inclination experiment](experiment.md) · [Numerical guide](numerics.md)
+
 Trace a ray backward through a dark pixel. It might reach the horizon, pass through a gap in the disk, or simply point to a dim patch of sky. Change the light sources while keeping the spacetime fixed and the dark region can change. The boundary between capture and escape in vacuum stays put.
 
 This guide connects the image to the equations and gives a [standalone calculation of ring radii](#a-reproducible-ring-benchmark). All radii below use the gravitational length $M=G M_{\rm phys}/c^2$. Times use $M/c$. The observer is static at infinity. The image plane records impact parameters, which for a distant observer at distance $D$ correspond to small angles $b/D$ in radians.
@@ -44,7 +46,7 @@ Neither expansion is a high-precision reference across the entire image. The [el
 
 **Distant sky.** An escaping ray selects a direction on a celestial sphere. Vacuum lensing changes the apparent area and multiplicity of resolved sources while preserving specific intensity for static endpoints at infinity. The synthetic stars illustrate that mapping. Quantitative photometry of unresolved stars requires integrating each pixel's footprint on the sky, especially where neighboring rays separate rapidly. [Bruneton (2020), §3.3.2](https://arxiv.org/pdf/2010.08735) describes one such filtering method.
 
-**Opaque disk.** The model uses the first intersection with emitting material. Crossing the equatorial plane inside the central hole or outside the outer rim leaves the ray free to hit the disk later. Conversely, a ray that would eventually fall through the horizon can encounter the near side of the disk first. At an inclination of $80^\circ$ from the disk normal, a ray on the near-side vertical axis at $B=1.70$ sweeps just $10^\circ$ before hitting the disk at $r\simeq9.8M$. This is the geometry of ray 3 in [Luminet (1979), Fig. 4](https://is.muni.cz/el/sci/jaro2019/F9145/um/luminet_1979.pdf). Painting a black circle over the disk would erase this foreground light.
+**Opaque disk.** The model uses the first intersection with emitting material. Crossing the equatorial plane inside the central hole or outside the outer rim leaves the ray free to hit the disk later. Conversely, a ray that would eventually fall through the horizon can encounter the near side of the disk first. At an inclination of $80^\circ$ from the disk normal, a ray on the near-side vertical axis at $B=1.70$ sweeps just $10^\circ$ before hitting the disk at $r\simeq9.8M$. This is the geometry of ray 3 in [Luminet (1979), Fig. 4](https://articles.adsabs.harvard.edu/pdf/1979A%26A....75..228L). Painting a black circle over the disk would erase this foreground light.
 
 **Image order.** For a face-on observer, equatorial crossings occur at $\phi=(n+1/2)\pi$ with $n=0,1,2,\ldots$. Gralla, Holz & Wald's [Figs. 2 and 4](https://arxiv.org/pdf/1906.00873) place the second crossing outside the horizon for roughly $5.02<B<6.17$ and the third for $5.19<B<5.23$. These ranges count *possible crossings* of an extended plane. The finite annulus narrows them, and opacity determines which ones are visible. Their transparent model sums emission from multiple crossings.
 
@@ -58,9 +60,9 @@ g = \frac{\nu_{\rm obs}}{\nu_{\rm em}}
 \qquad I_{\rm obs}=g^4 I_{\rm em}.
 $$
 
-Here the disk rotates in the positive azimuthal direction. The denominator distinguishes approaching and receding material. Face-on, $\lambda=0$ and the two sides agree. Three powers of $g$ follow from invariance of $I_\nu/\nu^3$ in vacuum. Integrating over frequency supplies the fourth. This is **bolometric intensity** in relative units. See [Luminet, Eqs. 16–19](https://is.muni.cz/el/sci/jaro2019/F9145/um/luminet_1979.pdf) for orbital motion and [Gralla, Holz & Wald, Eqs. 10–11](https://arxiv.org/pdf/1906.00873) for the frequency integration.
+Here the disk rotates in the positive azimuthal direction. The denominator distinguishes approaching and receding material. Face-on, $\lambda=0$ and the two sides agree. Three powers of $g$ follow from invariance of $I_\nu/\nu^3$ in vacuum. Integrating over frequency supplies the fourth. This is **bolometric intensity** in relative units. See [Luminet, Eqs. 16–19](https://articles.adsabs.harvard.edu/pdf/1979A%26A....75..228L) for orbital motion and [Gralla, Holz & Wald, Eqs. 10–11](https://arxiv.org/pdf/1906.00873) for the frequency integration.
 
-The prescribed radial profile $I_{\rm em}\propto R^{-3}(1-\sqrt{6/R})$ uses the Newtonian zero-torque shape with the inner edge at the Schwarzschild innermost stable circular orbit. The outer cutoff at $24M$ is a modeling choice. Differentiation gives a peak at $R=49/6\simeq8.17$ before lensing or redshift. This use of the fourth power of the temperature profile in [Zimmerman et al. (2005), Eq. 5](https://arxiv.org/pdf/astro-ph/0408209) simplifies the emission model. The relativistic disk flux in [Luminet, Eq. 15](https://is.muni.cz/el/sci/jaro2019/F9145/um/luminet_1979.pdf) peaks farther out, near $9.55M$.
+The prescribed radial profile $I_{\rm em}\propto R^{-3}(1-\sqrt{6/R})$ uses the Newtonian zero-torque shape with the inner edge at the Schwarzschild innermost stable circular orbit. The outer cutoff at $24M$ is a modeling choice. Differentiation gives a peak at $R=49/6\simeq8.17$ before lensing or redshift. This use of the fourth power of the temperature profile in [Zimmerman et al. (2005), Eq. 5](https://arxiv.org/pdf/astro-ph/0408209) simplifies the emission model. The relativistic disk flux in [Luminet, Eq. 15](https://articles.adsabs.harvard.edu/pdf/1979A%26A....75..228L) peaks farther out, near $9.55M$.
 
 ## A reproducible ring benchmark
 
@@ -73,7 +75,7 @@ How thin should a ring be? Solve for the two impact parameters that hit the inne
 | 2 | 5.20798959 | 5.22160835 | 0.01361876 |
 | 3 | 5.19666221 | 5.19724009 | 0.00057788 |
 
-A $1024$-pixel image spanning $52M$ samples about $0.051M$ per pixel. The $n=2$ ring is already narrower than one pixel. An accurate trajectory can therefore produce a poorly sampled image. Increasing the number of integration steps along a ray cannot resolve this problem.
+Even on the finest [survey grid](experiment.md#sensitivity-to-pixel-size), each pixel spans $54M/2048\simeq0.0264M$. The $n=2$ ring is about half a pixel wide. More integration steps along the same rays cannot resolve it. That requires sampling more positions on the screen.
 
 [Bisnovatyi-Kogan & Tsupko (2022), §VII](https://arxiv.org/pdf/2201.01716) provide a second comparison with an outer radius of **$15M$**. They give the direct image area relative to the unlensed disk as about 1.10 and the secondary area relative to the direct image as 0.017. The calculation below gives 1.09508 and 0.016995. For the next area ratio it gives 0.03072 compared with their approximate 0.030. At high orders successive area ratios approach $e^{-\pi}\simeq0.0432$. These are solid-angle ratios. Flux also depends on the intensity along each ray.
 

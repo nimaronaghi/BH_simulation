@@ -1,6 +1,8 @@
-# Review record
+# Review notes and numerical checks
 
-The project separates checks of the equations, the implementation and the integrated light. A match at one level need not imply agreement at the others. The two external CLI consultations below addressed the mathematical method and its interpretation. They received self-contained scientific questions. The repository, numerical tables and media stayed local during those consultations. The models did not execute the code or certify its accuracy.
+[Project overview](../README.md) · [Numerical guide](numerics.md) · [Independent flux calculations](experiment.md#checking-the-foreground-without-an-image-grid)
+
+Two AI-assisted reviews raised questions about the equations, the implementation and the interpretation of the images. Each model received self-contained scientific questions through its command-line interface. The code, numerical tables and media stayed local. Neither model ran the simulation or verified the results. The links below point to the tests and calculations used to investigate those questions.
 
 ## First round · Claude Fable 5.2, maximum effort
 
